@@ -142,7 +142,7 @@ export const recipes = [
       "Verify required checks on the latest commit and inspect cleanup after cancellation."
     ],
     rollback: "Remove the concurrency block to restore independent runs; inspect any interrupted stateful work before resuming it.",
-    caveats: ["Cancellation is unsuitable for work that cannot safely stop halfway.", "A concurrency group is shared within a repository and its name is case-insensitive.", "Queue order follows when work starts waiting and does not guarantee original dispatch order."],
+    caveats: ["Cancellation is unsuitable for work that cannot safely stop halfway.", "Setting cancel-in-progress: false preserves a running job, but the default concurrency queue can still replace an older pending job. Use unique groups for runs that must all execute, or deliberately configure queue: max within its limits.", "A concurrency group is shared within a repository and its name is case-insensitive.", "Queue order follows when work starts waiting and does not guarantee original dispatch order."],
     sources: [{ label: "GitHub: concurrency and queuing", url: "https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency" }],
     evidence: [{ label: "Documentation reviewed", detail: "Current concurrency documentation, including queue: max, checked on December 14, 2026." }],
     related: ["required-checks-skipped"]
