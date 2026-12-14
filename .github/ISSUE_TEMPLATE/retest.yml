@@ -1,0 +1,40 @@
+name: Add retest evidence
+description: Report whether a specific recipe worked in a clearly described environment.
+title: "[Retest] "
+body:
+  - type: input
+    id: recipe
+    attributes:
+      label: Recipe ID and version or date
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Observed result
+      options:
+        - Worked in the stated environment
+        - Did not work
+        - Partially worked
+        - Unable to verify
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Exact environment, revision, and evidence
+      description: Include commands actually run, before/after observations, a public run or fixture when available, and limitations. Do not post private repository URLs or logs.
+    validations:
+      required: true
+  - type: textarea
+    id: exceptions
+    attributes:
+      label: Exceptions or improvements
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public contribution
+      options:
+        - label: I reviewed this content for secrets and private information and have permission to publish it.
+          required: true
+

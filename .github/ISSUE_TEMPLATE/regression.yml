@@ -1,0 +1,36 @@
+name: Report a regression
+description: A recipe stopped working, matched incorrectly, or needs a correction.
+title: "[Regression] "
+body:
+  - type: input
+    id: recipe
+    attributes:
+      label: Recipe ID and version or date
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Describe the difference without private logs or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Environment and minimal reproduction
+      description: Versions, runner, event, exact revision, and safe commands to reproduce. An unknown is useful; do not invent a result.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested correction or contrary source
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public contribution
+      options:
+        - label: I reviewed this content for secrets and private information and have permission to publish it.
+          required: true
+

@@ -1,0 +1,107 @@
+// Deterministic local suggestions. This module never sends input anywhere.
+export const MAX_DIAGNOSTIC_CHARS = 100_000;
+
+function boundedText(value) {
+  return typeof value === "string" ? value.slice(0, MAX_DIAGNOSTIC_CHARS) : "";
+}
+
+function normalize(value) {
+  return boundedText(value)
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\r\n?/g, "\n")
+    .toLowerCase();
+}
+
+const rules = [
+  {
+    recipeId: "runner-context-scope",
+    strong: text => /(?:unrecognized named-value|context.{0,30}not allowed|unknown context)[^\n]{0,100}['"\x60 ]runner\b/.test(text)
+      || /\bcontext\s+['"\x60]?runner['"\x60]?\s+is not allowed/.test(text),
+    possible: text => /\brunner\.(?:temp|os|arch|name|tool_cache)\b/.test(text) && /job[- ]level\s+env|jobs\.<[^>]+>\.env|invalid workflow|expression error/.test(text),
+    strongReason: "A runner-context validation signature was found. Check the expression's location before moving it to a step.",
+    possibleReason: "Runner context and a configuration-scope clue occur together. Confirm the exact workflow key."
+  },
+  {
+    recipeId: "disk-space-preflight",
+    strong: text => /\benospc\b|no space left on device|not enough (?:free |disk )?space (?:on|left)|disk quota exceeded|insufficient (?:free )?disk space/.test(text),
+    possible: text => /\bdisk\b/.test(text) && /\b(?:full|capacity|free space|low space)\b/.test(text),
+    strongReason: "A storage-exhaustion signature was found. Confirm the affected volume and measure its free space.",
+    possibleReason: "The text mentions disk-capacity pressure. Measure the build volume before choosing a remedy."
+  },
+  {
+    recipeId: "superseded-ci",
+    strong: text => /cancel(?:l)?(?:ed|ing)[^\n]{0,180}(?:higher priority|concurrency|supersed|newer (?:run|commit))/.test(text)
+      || /(?:concurrency group|pending (?:job|run))[^\n]{0,120}(?:replaced|cancelled|canceled)/.test(text),
+    possible: text => /queue\s*:\s*max/.test(text) && /cancel-in-progress\s*:\s*true/.test(text)
+      || /\b(?:duplicate|superseded|old|redundant)\b[^\n]{0,70}\b(?:ci|workflow|runs?)\b/.test(text),
+    strongReason: "A concurrency replacement or cancellation signature was found. Check the group and whether work is safe to interrupt.",
+    possibleReason: "The text suggests redundant runs or conflicting concurrency choices. Inspect each actual concurrency group."
+  },
+  {
+    recipeId: "required-checks-skipped",
+    strong: text => /waiting for status to be reported|required (?:status )?check[^\n]{0,100}(?:missing|pending|expected|not reported|not triggered)/.test(text),
+    possible: text => /\brequired\b/.test(text) && /\b(?:paths-ignore|path filter|branch filter|merge_group|merge queue|skip ci)\b/.test(text),
+    strongReason: "A missing required-check signature was found. Verify the expected check, commit, and triggering event.",
+    possibleReason: "Required validation and a trigger/filter clue occur together. Check whether the workflow was skipped."
+  },
+  {
+    recipeId: "api-rate-limits",
+    strong: text => /\b(?:api |primary |secondary )?rate[- ]limits? (?:exceeded|reached)\b|\bexceeded (?:a |the |your )?(?:secondary |primary |api )?rate[- ]limit\b|x-ratelimit-remaining\s*[:=]\s*["']?0\b|\b(?:http|status(?: code)?)\s*[:=]?\s*429\b/.test(text),
+    possible: text => /\bretry-after\s*[:=]\s*\d/.test(text) && /\b(?:github|rate|429|403)\b/.test(text),
+    strongReason: "A rate-limit signature was found. Read the response headers and distinguish primary and secondary limits.",
+    possibleReason: "A retry delay appears with an API-limit clue. Confirm rate limiting before retrying."
+  },
+  {
+    recipeId: "untrusted-pr-boundary",
+    strong: text => /pull_request_target[^\n]{0,150}(?:executes?|runs?|builds?)[^\n]{0,100}(?:untrusted|fork)/.test(text),
+    possible: text => /\bpull_request_target\b/.test(text) && /\b(?:fork|untrusted|secret|secrets|privileged|policy|blocked)\b/.test(text),
+    strongReason: "The text describes privileged-event execution of contributed code. Inspect credentials and runner isolation before changing it.",
+    possibleReason: "A privileged pull-request event appears with a trust-boundary clue. Review the actual checkout and permissions."
+  },
+  {
+    recipeId: "evidence-retention",
+    strong: text => /\b(?:artifact|artifacts|logs?|workflow run|check data)\b[^\n]{0,100}\b(?:expired|retention|permanently deleted)\b/.test(text)
+      || /\bexpired\b[^\n]{0,50}\b(?:artifacts?|logs?|workflow runs?)\b/.test(text),
+    possible: text => /(?:artifact|logs?|run evidence)[^\n]{0,100}(?:not found|unavailable|no longer|404)/.test(text),
+    strongReason: "An evidence-expiry or retention signature was found. Verify availability and preserve an accurate redacted record.",
+    possibleReason: "A proof source appears unavailable. Check access and deletion as well as retention before labeling it expired."
+  },
+  {
+    recipeId: "zero-jobs-triage",
+    strong: text => /\binvalid workflow file\b|\bstartup_failure\b|(?:blocked|denied)[^\n]{0,100}(?:actions event policy|workflow event policy)|(?:actions event policy|workflow event policy)[^\n]{0,100}(?:blocked|denied)/.test(text),
+    possible: text => /\b(?:zero|0|no) jobs\b|workflow[^\n]{0,60}(?:did not start|didn't start|never started|not triggered)/.test(text),
+    strongReason: "A workflow-startup or policy annotation signature was found. Inspect that annotation; it does not establish a single cause.",
+    possibleReason: "The text suggests jobs never started. Separate missing triggers, policy, configuration, and runner-queue states."
+  }
+];
+
+export function diagnose(value) {
+  const text = normalize(value);
+  if (!text.trim()) return [];
+  const suggestions = [];
+  for (const rule of rules) {
+    if (rule.strong(text)) {
+      suggestions.push({ recipeId: rule.recipeId, confidence: "strong", reason: rule.strongReason });
+    } else if (rule.possible(text)) {
+      suggestions.push({ recipeId: rule.recipeId, confidence: "possible", reason: rule.possibleReason });
+    }
+  }
+  return suggestions.sort((a, b) => Number(b.confidence === "strong") - Number(a.confidence === "strong"));
+}
+
+// Best-effort redaction, NOT a guarantee that text is safe to publish.
+// Keep diagnosis local; require the contributor to review public excerpts.
+export function scrubSensitive(value) {
+  return boundedText(value)
+    .replace(/-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )*PRIVATE KEY-----|$)/g, "[REDACTED PRIVATE KEY]")
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{20,255}\b/g, "[REDACTED TOKEN]")
+    .replace(/\bgh[pousr]_[A-Za-z0-9]{20,255}\b/g, "[REDACTED TOKEN]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED ACCESS KEY]")
+    .replace(/(\b(?:authorization|proxy-authorization)\s*:\s*)(?:bearer|basic|token)\s+[^\s,;]+/gi, "$1[REDACTED]")
+    .replace(/(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|passwd|client[_-]?secret)\b["']?\s*[:=]\s*["']?)[^"'\s,;&}]+/gi, "$1[REDACTED]")
+    .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[REDACTED]@")
+    .replace(/\b[A-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+\b/gi, "[REDACTED EMAIL]")
+    .replace(/(\/(?:Users|home)\/)[^/\s]+/g, "$1[REDACTED USER]")
+    .replace(/([A-Z]:\\Users\\)[^\\\s]+/gi, "$1[REDACTED USER]")
+    .slice(0, MAX_DIAGNOSTIC_CHARS);
+}

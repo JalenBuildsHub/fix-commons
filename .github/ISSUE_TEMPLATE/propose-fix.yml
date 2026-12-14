@@ -1,0 +1,41 @@
+name: Propose a fix
+description: Share a reproducible GitHub or Actions problem and a reviewable solution.
+title: "[Fix proposal] "
+body:
+  - type: markdown
+    attributes:
+      value: "This is a public proposal, not a verified fix. Share a minimal example you are allowed to publish. Remove credentials, customer data, private URLs, and private logs."
+  - type: input
+    id: related
+    attributes:
+      label: Existing recipe or issue
+      description: Link a related entry, or say this is new.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and environment
+      description: Include symptom, runner type, operating system, event, and relevant versions/permissions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction and proposed fix
+      description: Include a small public fixture, the proposed patch, and why it applies.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Validation, source, and rollback
+      description: Actual before/after checks, exact revision, primary-source links, opposite case, limitations, and rollback. Say untested where applicable.
+    validations:
+      required: true
+  - type: checkboxes
+    id: publish
+    attributes:
+      label: Public contribution
+      options:
+        - label: I reviewed this content for secrets and private information and have permission to publish it.
+          required: true
+

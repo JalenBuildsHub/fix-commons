@@ -1,0 +1,23 @@
+name: Submit a prepared draft
+description: Paste the draft you reviewed on Fix Commons without re-entering every field.
+title: "[Community contribution] "
+body:
+  - type: markdown
+    attributes:
+      value: "Paste the complete draft you copied from Fix Commons. This issue is public. It remains a proposal until a maintainer reviews its scope and evidence."
+  - type: textarea
+    id: draft
+    attributes:
+      label: Reviewed contribution draft
+      description: Include the title, contribution type, environment, reproduction, proposed change or observed retest result, and public evidence from your draft.
+      placeholder: Paste your copied Fix Commons draft here.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Ready to publish
+      options:
+        - label: I reviewed this draft for credentials, private logs, customer data, and private URLs, and have permission to publish it.
+          required: true
+
