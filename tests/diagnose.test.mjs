@@ -31,6 +31,35 @@ test("zero jobs is a possible symptom, not a claimed syntax diagnosis", () => {
   assert.ok(has("Actions event policy blocked execution", "zero-jobs-triage", "strong"));
 });
 
+test("the hosted-job account annotation matches without diagnosing a failed payment or echoing private text", () => {
+  const annotation = "The job was not started because recent account payments have failed or your spending limit needs to be increased.";
+  const privateMarker = "private-account-observation-fixture";
+  for (const text of [annotation, "\u001b[31m" + annotation.replace("payments have", "payments\n  have") + "\u001b[0m " + privateMarker]) {
+    const result = diagnose(text);
+    const match = result.find(item => item.recipeId === "actions-account-capacity");
+    assert.equal(match?.confidence, "strong");
+    assert.match(match.reason, /does not prove a payment failed/);
+    assert.equal(JSON.stringify(result).includes(privateMarker), false);
+    assert.equal(result.some(item => item.recipeId === "api-rate-limits"), false);
+  }
+  assert.ok(has("GitHub Actions usage is blocked because the included compute allowance is exhausted.", "actions-account-capacity", "possible"));
+});
+
+test("account-capacity suggestions do not conflate queues, API limits, configuration, or healthy budgets", () => {
+  const controls = [
+    "Workflow run failed with 0 jobs",
+    "GitHub Actions job is queued because no hosted runner is available",
+    "GitHub Actions spending limit is configured and usage is not blocked",
+    "GitHub Actions budget is healthy; usage was not stopped",
+    "Billing test fixture: account payments have failed; the expected assertion passed",
+    "HTTP 429: API rate limit exceeded",
+    "Invalid workflow file: Unrecognized named-value: 'runner'"
+  ];
+  for (const text of controls) assert.equal(has(text, "actions-account-capacity"), false, text);
+  assert.ok(has(controls[5], "api-rate-limits", "strong"));
+  assert.ok(has(controls[6], "runner-context-scope", "strong"));
+});
+
 test("trust and retention suggestions require contextual clues", () => {
   assert.ok(has("pull_request_target runs code from an untrusted fork", "untrusted-pr-boundary", "strong"));
   assert.ok(has("Artifact expired after its retention period", "evidence-retention", "strong"));

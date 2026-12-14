@@ -335,9 +335,71 @@ export const recipes = [
     related: ["required-checks-skipped"]
   },
   {
+    id: "actions-account-capacity",
+    title: "Hosted Actions jobs are blocked by account capacity",
+    summary: "Check included usage, spending controls, and billing before changing the workflow.",
+    category: "Account capacity",
+    tags: ["billing", "spending limit", "included compute", "job not started", "GitHub-hosted"],
+    symptoms: [
+      "The job was not started because recent account payments have failed or your spending limit needs to be increased.",
+      "GitHub Actions usage is blocked after included compute is consumed",
+      "A workflow cannot start while an applicable hard budget is exhausted"
+    ],
+    applicability: "A GitHub-hosted job is prevented from starting by an account usage, budget, or billing restriction. A queued job or empty jobs list alone does not establish this cause.",
+    status: "documented",
+    updatedAt: reviewed,
+    explanation: "The annotation combines different account restrictions; it does not prove a payment failed. Eligible usage draws from the repository owner's included compute allowance, which resets each billing cycle. Additional usage can be blocked by payment eligibility or an exhausted budget that stops usage. More than one budget may apply. Inspect the owner's current usage and controls before choosing a remedy.",
+    steps: [
+      "Record the blocked run's exact commit, event, runner type, and generic annotation. Keep account identifiers, invoices, billing screenshots, and private run links out of public reports.",
+      "Ask an authorized account owner or billing manager to review Billing and licensing for the repository owner. Check current included compute use, the billing-cycle reset, metered usage, and any explicit payment notice; do not infer payment failure from the run annotation.",
+      "Review all applicable Actions product, SKU, repository, organization, and account budgets. Record which hard limit actually blocks usage; a larger allowance in another scope does not override an exhausted applicable limit.",
+      "Preserve the existing spending policy. Under a $0 policy, wait for the verified allowance reset or use an already approved execution path within its established cost and trust boundaries. Local validation may continue, but it does not replace a required hosted check.",
+      "After an authorized capacity or billing resolution, rerun one small required check on the exact commit. Confirm real job execution before running the remaining required validation. Avoid repeated reruns while the account remains blocked."
+    ],
+    patch: {
+      filename: "actions-capacity-checklist.txt",
+      language: "text",
+      code: lines(
+        "READ-ONLY ACCOUNT CAPACITY CHECK",
+        "[ ] Confirm a hosted-job account restriction annotation.",
+        "[ ] Identify the repository owner who supplies the Actions allowance.",
+        "[ ] Review included compute, current cycle, and metered usage.",
+        "[ ] Review all applicable hard budgets and their scopes.",
+        "[ ] Check payment status only through authorized billing access.",
+        "[ ] Preserve the approved spending cap and required checks.",
+        "[ ] Choose an authorized path: allowance reset or existing capacity.",
+        "[ ] Observe an actual job on the exact commit after the restriction clears.",
+        "",
+        "No workflow edit, spending increase, or payment diagnosis is implied.",
+        "Keep private billing evidence out of public contributions."
+      )
+    },
+    verification: [
+      "An authorized owner identifies the actual limiting condition from current usage, budget, or billing evidence; the generic annotation alone is insufficient.",
+      "The chosen path stays within the approved spending policy and preserves repository privacy, runner isolation, and required validation.",
+      "A job starts and completes on the exact intended commit after the restriction is resolved. Record remaining failed or blocked checks separately."
+    ],
+    rollback: "The read-only review changes no settings. If an approved runner-routing change later fails verification, revert that scoped change and retain the original spending cap. Preserve local test results as local evidence, not a successful hosted run.",
+    caveats: [
+      "Do not automatically raise a budget, remove a hard spending stop, add paid runners, make a private repository public, or disable required checks to bypass the block.",
+      "Self-hosted runners require approved infrastructure, maintenance, and isolation. They are not automatically cost-free or safe for untrusted pull-request code.",
+      "Reducing future runs does not restore compute already consumed. Deleting artifacts can reduce future storage usage but does not erase accrued charges.",
+      "API rate limits, unavailable runners, invalid workflows, and policy restrictions require different evidence and remedies."
+    ],
+    sources: [
+      { label: "GitHub: Actions billing and included compute", url: "https://docs.github.com/en/billing/concepts/product-billing/github-actions" },
+      { label: "GitHub: budget scopes and usage stops", url: "https://docs.github.com/en/billing/how-tos/set-up-budgets" },
+      { label: "GitHub: viewing current product usage", url: "https://docs.github.com/en/billing/how-tos/products/view-productlicense-use" },
+      { label: "GitHub: reviewing workflow billing errors", url: "https://docs.github.com/en/actions/how-tos/troubleshoot-workflows" },
+      { label: "GitHub: self-hosted runner responsibilities", url: "https://docs.github.com/en/actions/concepts/runners/self-hosted-runners" }
+    ],
+    evidence: [{ label: "Documentation reviewed", detail: "GitHub's public billing, budget, usage, and runner documentation was reviewed on December 14, 2026. This is a generic diagnostic path, not a public account diagnosis or a verified capacity restoration." }],
+    related: ["zero-jobs-triage", "superseded-ci", "untrusted-pr-boundary"]
+  },
+  {
     id: "zero-jobs-triage",
     title: "A workflow fails with no jobs to inspect",
-    summary: "Distinguish configuration errors, event policy, and missing triggers.",
+    summary: "Distinguish configuration errors, account restrictions, event policy, and missing triggers.",
     category: "Workflow configuration",
     tags: ["zero jobs", "invalid workflow", "startup_failure", "event policy", "triggers"],
     symptoms: ["Invalid workflow file", "A failed run contains zero jobs", "startup_failure", "An Actions event policy blocks execution"],
@@ -347,7 +409,7 @@ export const recipes = [
     explanation: "No job logs does not identify a root cause. Start with run annotations and the workflow revision. If no run exists, inspect triggers, disabled workflows, filters, and event conditions. A policy-blocked run needs policy evidence rather than a speculative YAML edit.",
     steps: [
       "Record the event, commit SHA, workflow path, run status, and complete annotation category.",
-      "For an invalid-workflow annotation, validate the file and expression context. For a policy annotation, inspect the named policy and its applicability.",
+      "For an invalid-workflow annotation, validate the file and expression context. For a policy annotation, inspect the named policy and its applicability. For an account restriction annotation, check usage, budgets, and billing with the authorized owner.",
       "When no run exists, verify the trigger and branch, skip conditions, merge conflicts, and workflow enabled state.",
       "Apply a scoped change only after the evidence identifies the cause, then observe the intended jobs."
     ],
@@ -357,7 +419,7 @@ export const recipes = [
       code: lines(
         "Run exists?",
         "  No: inspect event, enabled state, branch, filters, and skip instructions.",
-        "  Yes, no jobs: inspect startup/configuration and policy annotations.",
+        "  Yes, no jobs: inspect startup/configuration, account, and policy annotations.",
         "  Yes, queued jobs: inspect runner availability and concurrency.",
         "  Yes, started jobs: inspect job logs and failed steps.",
         "",
@@ -378,6 +440,6 @@ export const recipes = [
       { label: "GitHub: event policy enforcement", url: "https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/" }
     ],
     evidence: [{ label: "Documented decision path", detail: "This triage guide deliberately leaves the cause unknown until annotations or trigger evidence identify it." }],
-    related: ["runner-context-scope", "untrusted-pr-boundary", "required-checks-skipped"]
+    related: ["runner-context-scope", "actions-account-capacity", "untrusted-pr-boundary", "required-checks-skipped"]
   }
 ];

@@ -67,6 +67,16 @@ const rules = [
     possibleReason: "A proof source appears unavailable. Check access and deletion as well as retention before labeling it expired."
   },
   {
+    recipeId: "actions-account-capacity",
+    strong: text => /\bthe\s+job\s+was\s+not\s+started\s+because\s+recent\s+account\s+payments\s+have\s+failed\s+or\s+(?:your\s+)?spending\s+limit\s+needs\s+to\s+be\s+increased\b/.test(text),
+    possible: text => text.split("\n").some(line =>
+      /\b(?:github actions|github-hosted(?: runners?)?)\b/.test(line)
+      && /\b(?:included compute (?:usage|allowance)|included minutes|spending (?:limit|budget)|(?:actions )?budget|billing)\b/.test(line)
+      && /\b(?:usage|jobs?|runs?)\s+(?:is|are|was|were)\s+(?:blocked|stopped|not started)\b/.test(line)),
+    strongReason: "A hosted-job account restriction annotation was found. Check the repository owner's included usage, budgets, and billing status; this message alone does not prove a payment failed.",
+    possibleReason: "An Actions usage block appears with an account-capacity clue. Confirm the limiting account setting before changing workflow code or spending."
+  },
+  {
     recipeId: "zero-jobs-triage",
     strong: text => /\binvalid workflow file\b|\bstartup_failure\b|(?:blocked|denied)[^\n]{0,100}(?:actions event policy|workflow event policy)|(?:actions event policy|workflow event policy)[^\n]{0,100}(?:blocked|denied)/.test(text),
     possible: text => /\b(?:zero|0|no) jobs\b|workflow[^\n]{0,60}(?:did not start|didn't start|never started|not triggered)/.test(text),

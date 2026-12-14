@@ -9,7 +9,7 @@ import { recipes } from "../recipes.mjs";
 const sourceHosts = new Set(["docs.github.com", "github.com", "github.blog", "blog.github.com", "docs.python.org"]);
 
 test("all launch recipes have explicit applicability, verification, rollback and honest status", () => {
-  assert.equal(recipes.length, 8);
+  assert.equal(recipes.length, 9);
   const ids = new Set(recipes.map(recipe => recipe.id));
   assert.equal(ids.size, recipes.length);
   for (const recipe of recipes) {
