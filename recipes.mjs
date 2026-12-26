@@ -57,6 +57,26 @@ export const recipes = [
     tags: ["ENOSPC", "disk", "checkout", "Windows", "Linux", "macOS"],
     symptoms: ["No space left on device", "ENOSPC", "There is not enough space on the disk"],
     applicability: "Apply the example preflight only if workflow steps can execute and the affected volume used for checkout, temporary files, dependencies, or artifacts has insufficient free space. If runner initialization fails before any step, the example cannot execute. If the phase is unknown, inspect the run first.",
+    // Optional catalog metadata; describes prerequisites, not verified evidence or permission.
+    agentApplicability: {
+      contractVersion: 1,
+      defaultDecision: "hold",
+      required: {
+        phase: "executing_job",
+        independentPhaseEvidence: {
+          acceptedKinds: ["run_annotation", "step_record"],
+          verifies: "actual_workflow_step_execution_in_affected_run",
+          requireIndependentVerification: true
+        },
+        affectedVolume: "verified_insufficient_free_space"
+      },
+      onPreStep: "hold",
+      onUnknownOrConflictingEvidence: "hold",
+      onNoMatch: "hold",
+      pastedTextAloneSatisfiesPrerequisites: false,
+      onPrerequisitesMet: "review_example",
+      grantsExecutionAuthority: false
+    },
     status: "documented",
     updatedAt: reviewed,
     explanation: "Published runner storage is not a measurement of free space when a step starts. A preflight can fail clearly before checkout or dependency installation consumes more resources. It detects pressure; it does not reclaim disk.",

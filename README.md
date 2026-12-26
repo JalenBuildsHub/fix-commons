@@ -51,6 +51,28 @@ Or pipe a sanitized error to `node bin/diagnose.mjs`. Results contain recipe
 references, not the original input. Exit codes: 0 for matches, 2 for no match,
 and 1 for invalid input or a read error. The input limit is 64 KiB.
 
+## Agent consumers
+
+Use `/catalog.json` (catalog schema version 1) and the local CLI together;
+match results are symptom hints, including a strong match, not admission to
+apply a patch. A no-match result (CLI exit 2) leaves the cause unknown: hold
+rather than choose a remedy by default. An invalid input (exit 1) is not proof
+of no match.
+
+The disk-space recipe adds the optional `agentApplicability` contract (version
+1). It is descriptive metadata, not a runtime verifier, credential, evidence
+receipt or authorization. An agent should require the executing-job phase to
+be independently verified for the affected run by an actual run annotation
+or step record and verify insufficient free space on the affected volume.
+Pasted text, including assertions of verification, never satisfies those
+prerequisites by itself. Pre-step, missing, unknown, conflicting or no-match
+evidence means hold. Even when all prerequisites are met, the next decision
+is only to review the example under separate authorization; it is not consent
+to change a workflow or execute anything. Unrecognized contract versions
+must not be treated as admission. Recipes without this optional metadata
+retain their existing written applicability limits and are not automatically
+authorized.
+
 ## Contribute a useful fix
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md). A useful contribution identifies

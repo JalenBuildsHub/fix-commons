@@ -27,3 +27,14 @@ Retest reports remain contributor observations until reviewed. Contradictory
 evidence should be linked to the recipe and investigated. Disabling a required
 check to get a green result is not a repair.
 
+## Agent applicability
+
+Optional `agentApplicability` metadata in the catalog describes prerequisites,
+not an observation that they have been met. For disk-space preflight, an
+actual run annotation or step record must independently verify workflow step
+execution in the affected run, and insufficient space on the affected volume
+must be verified. A pasted log, a matcher result or a self-asserted evidence
+label does not establish those facts. Pre-step, missing, unknown or
+conflicting evidence holds the example; no match does not establish a cause.
+Meeting the prerequisites permits review of the example only, not execution
+or authorization to modify a workflow.
