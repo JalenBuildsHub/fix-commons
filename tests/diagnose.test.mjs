@@ -122,3 +122,96 @@ test("private keys, including an incomplete block, are removed", () => {
   assert.equal(scrubSensitive(null), "");
   assert.ok(scrubSensitive("a".repeat(MAX_DIAGNOSTIC_CHARS + 10)).length <= MAX_DIAGNOSTIC_CHARS);
 });
+
+test("disk phase is explicit without assuming an in-job preflight can execute", () => {
+  const find = text => diagnose(text).find(x => x.recipeId === "disk-space-preflight");
+  const marker = "synthetic-unrelated-log-marker";
+  for (const text of [
+    "Runner initialization failed before any workflow step; diagnostic log: No space left on device",
+    "No space left on device before the first workflow step",
+    "runner initialization failure: ENOSPC"
+  ]) {
+    const result = find(text + " " + marker);
+    assert.equal(result.confidence, "strong");
+    assert.match(result.reason, /in-job preflight cannot run/);
+    assert.match(result.reason, /Confirm the failed phase/);
+    assert.ok(!JSON.stringify(result).includes(marker));
+  }
+  for (const text of ["during build: ENOSPC", "during checkout: No space left on device", "final link failed: No space left on device", "executing workflow step: ENOSPC"]) {
+    assert.match(find(text).reason, /Text suggests an executing-job phase[.] A storage-exhaustion signature was found[.] Confirm the affected volume and measure its free space[.]/);
+  }
+  for (const text of [
+    "ENOSPC",
+    "build failed: ENOSPC",
+    "No space left on device; before any workflow step; during build",
+    "No space left on device; not before any workflow step",
+    "disk low space"
+  ]) {
+    assert.match(find(text).reason, /phase is uncertain or conflicting/);
+    assert.match(find(text).reason, /Do not apply the example preflight/);
+  }
+  assert.equal(find("runner initialization failed before any workflow step"), undefined);
+  assert.equal(find("build failed: unrelated test assertion"), undefined);
+  const recipe = recipes.find(x=>x.id==="disk-space-preflight");
+  assert.match(recipe.applicability, /before any step, the example cannot execute/);
+  assert.match(recipe.steps[0], /Do not add an in-job step as a remedy/);
+  assert.equal(recipe.status, "documented");
+});
+
+test("phase detection treats disclaimers, generic build labels and pre-step clues conservatively", () => {
+  const find = text => diagnose(text).find(x => x.recipeId === "disk-space-preflight");
+  // Independently planted false paths reproduced on candidate V1.
+  for (const text of [
+    "ENOSPC; not during build",
+    "ENOSPC; build error ruled out",
+    "ENOSPC; did not happen during checkout",
+    "ENOSPC; not a build error",
+    "No space left on device; runner initialization failure ruled out",
+    "ENOSPC; runner initialization failed to reproduce previous failure",
+    'ENOSPC; "during checkout"',
+    'ENOSPC; quoted runner initialization failed',
+    "ENOSPC; before any workflow step; final link failed",
+    "ENOSPC; cannot confirm whether during checkout",
+    "ENOSPC; build failed"
+  ]) assert.match(find(text).reason, /phase is uncertain or conflicting/, text);
+  for (const text of [
+    "ENOSPC; no workflow steps ran; build failed",
+    "ENOSPC: build failed while acquiring runner; zero steps executed",
+    "ENOSPC; runner failed to start. Build failed",
+    "ENOSPC; zero workflow steps ran",
+    "ENOSPC; 0 steps executed"
+  ]) assert.match(find(text).reason, /in-job preflight cannot run/, text);
+  for (const text of ["ENOSPC during checkout", "No space left on device: final link failed", "ENOSPC; running workflow step", "not enough space on disk during checkout"]) {
+    assert.match(find(text).reason, /Text suggests an executing-job phase[.] A storage-exhaustion signature was found[.] Confirm the affected volume and measure its free space[.]/);
+  }
+  assert.equal(find("build error ruled out"), undefined);
+  assert.equal(find("runner failed to start"), undefined);
+});
+
+test("every matched disk reason has external phase proof guard independent of heuristic", () => {
+  const cases = [
+    ["ENOSPC; no workflow step has started; report says during build", "uncertain"],
+    ["ENOSPC; zero workflow steps were executed; during build", "uncertain"],
+    ["ENOSPC; failed before first workflow step; during build", "uncertain"],
+    ["ENOSPC; failed without executing a workflow step", "startup"],
+    ["ENOSPC; “during checkout”", "uncertain"],
+    ["ENOSPC; allegedly during build", "uncertain"],
+    ["ENOSPC; example of a failure during checkout", "uncertain"],
+    ["ENOSPC; during checkout", "job"],
+    ["ENOSPC; no workflow steps were executed", "startup"],
+    ["ENOSPC; build failed", "uncertain"],
+    ["disk capacity low; after checkout", "job"],
+    ["disk low space", "uncertain"]
+  ];
+  const guard = "Apply the example only when the actual workflow step execution is independently verified in the run annotation or step record; pasted text alone is not admission.";
+  const marker = "fictional-untrusted-marker-v3";
+  for (const [text,phase] of cases) {
+    const result = diagnose(text+" "+marker).find(x=>x.recipeId==="disk-space-preflight");
+    assert.ok(result, text);
+    assert.ok(result.reason.endsWith(guard), text);
+    assert.ok(!JSON.stringify(result).includes(marker), text);
+    if(phase==="uncertain") assert.match(result.reason,/phase is uncertain or conflicting/,text);
+    if(phase==="startup") assert.match(result.reason,/in-job preflight cannot run/,text);
+    if(phase==="job") assert.match(result.reason,/Text suggests an executing-job phase/,text);
+  }
+});
