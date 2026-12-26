@@ -51,17 +51,18 @@ export const recipes = [
   },
   {
     id: "disk-space-preflight",
-    title: "The runner runs out of disk during checkout or build",
-    summary: "Measure free space on the working volume before expensive steps.",
+    title: "The runner runs out of disk: check when the failure happened",
+    summary: "Identify whether workflow steps started; measure capacity before expensive steps only if the job can execute.",
     category: "Runner resources",
     tags: ["ENOSPC", "disk", "checkout", "Windows", "Linux", "macOS"],
     symptoms: ["No space left on device", "ENOSPC", "There is not enough space on the disk"],
-    applicability: "A job fails because the volume used for checkout, temporary files, dependencies, or artifacts has insufficient free space.",
+    applicability: "Apply the example preflight only if workflow steps can execute and the affected volume used for checkout, temporary files, dependencies, or artifacts has insufficient free space. If runner initialization fails before any step, the example cannot execute. If the phase is unknown, inspect the run first.",
     status: "documented",
     updatedAt: reviewed,
     explanation: "Published runner storage is not a measurement of free space when a step starts. A preflight can fail clearly before checkout or dependency installation consumes more resources. It detects pressure; it does not reclaim disk.",
     steps: [
-      "Identify the affected volume and whether the runner is hosted or self-hosted.",
+      "First confirm whether any workflow step started. For a pre-step runner failure, retain the runner/image, annotation and timestamp; consult provider support for hosted runners or investigate the authorized self-hosted runner. Do not add an in-job step as a remedy.",
+      "For a confirmed executing job, identify the affected volume and whether the runner is hosted or self-hosted.",
       "Put a measured free-space check before checkout. Choose a threshold based on this build's observed peak use.",
       "Inspect workspace, cache, image, and artifact growth; remove only explicitly disposable job-owned files or change the runner capacity."
     ],
@@ -97,6 +98,7 @@ export const recipes = [
       )
     },
     verification: [
+      "For a pre-step failure, verify that the runner can actually start a workflow step before considering any in-job preflight; do not claim a provider-side repair from this example.",
       "Check both a passing threshold and a deliberately too-large threshold on a disposable runner.",
       "Measure every additional mount used by checkout, caches, containers, and temporary files.",
       "Confirm that the original build completes after capacity is restored; a passing preflight alone is insufficient."

@@ -12,6 +12,27 @@ function normalize(value) {
     .toLowerCase();
 }
 
+// The disk signature recognizes a symptom, not an applicable repair.
+// Explicitly distinguish a step that can execute from runner startup.
+function diskStageReason(text, fallback) {
+  // These are hints only. All paths share one independent-evidence guard.
+  const beforeStep = /\bbefore (?:any|(?:the )?first) workflow step\b|\brunner initialization (?:failed|failure)\b|\b(?:no|zero|0) (?:workflow )?steps? (?:(?:has|have|was|were) )?(?:ran|executed|started)\b|\bwithout executing (?:a |any |the )?workflow step\b|\brunner failed to start\b|\bfailed while acquiring (?:a |the )?runner\b|\brunner acquisition (?:failed|failure)\b/.test(text);
+  const jobText = text.replace(/\bwithout executing (?:a |any |the )?workflow step\b|\b(?:no|zero|0) (?:workflow )?steps? (?:(?:has|have|was|were) )?(?:ran|executed|started)\b/g, " ");
+  const duringJob = /\b(?:during|after) (?:the )?(?:checkout|build|dependency installation|artifact upload)\b|\bfinal link failed\b|\b(?:executing|running) (?:a |the )?workflow step\b|\bworkflow step (?:has )?started\b/.test(jobText);
+  const phaseText = text.replace(/\bnot enough (?:free |disk )?space (?:on|left)\b/g, " ");
+  const disclaimed = /\b(?:not|never|did not|didn't|ruled out|failed to reproduce|cannot confirm|unconfirmed|hypothetical|quoted|disclaimed|allegedly|example)\b/.test(phaseText)
+    || /["'\x60“”‘’][^"'\x60“”‘’\n]{0,100}\b(?:during|after|before|runner initialization|runner acquisition|runner failed to start|final link failed|workflow step|zero steps|no steps)\b[^"'\x60“”‘’\n]{0,100}["'\x60“”‘’]/.test(text);
+  let reason;
+  if (beforeStep && !duringJob && !disclaimed) {
+    reason = "Storage pressure appears during runner startup before workflow steps. Confirm the failed phase from the run annotation; an in-job preflight cannot run then. Preserve runner evidence and use the provider's support path or investigate the self-hosted runner.";
+  } else if (duringJob && !beforeStep && !disclaimed) {
+    reason = "Text suggests an executing-job phase. " + fallback;
+  } else {
+    reason = "A storage-pressure signature was found, but the failed phase is uncertain or conflicting. Check whether any workflow step started. Do not apply the example preflight until the failure is confirmed within an executing job.";
+  }
+  return reason + " Apply the example only when the actual workflow step execution is independently verified in the run annotation or step record; pasted text alone is not admission.";
+}
+
 const rules = [
   {
     recipeId: "runner-context-scope",
@@ -91,9 +112,9 @@ export function diagnose(value) {
   const suggestions = [];
   for (const rule of rules) {
     if (rule.strong(text)) {
-      suggestions.push({ recipeId: rule.recipeId, confidence: "strong", reason: rule.strongReason });
+      suggestions.push({ recipeId: rule.recipeId, confidence: "strong", reason: rule.recipeId === "disk-space-preflight" ? diskStageReason(text, rule.strongReason) : rule.strongReason });
     } else if (rule.possible(text)) {
-      suggestions.push({ recipeId: rule.recipeId, confidence: "possible", reason: rule.possibleReason });
+      suggestions.push({ recipeId: rule.recipeId, confidence: "possible", reason: rule.recipeId === "disk-space-preflight" ? diskStageReason(text, rule.possibleReason) : rule.possibleReason });
     }
   }
   return suggestions.sort((a, b) => Number(b.confidence === "strong") - Number(a.confidence === "strong"));
