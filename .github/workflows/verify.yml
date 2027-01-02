@@ -11,10 +11,25 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  hygiene:
+    name: Public hygiene and workflow audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Audit tracked files and workflows for public hygiene
+        run: npm run check:hygiene
+
   verify:
     name: Verify on Node ${{ matrix.node }}
     runs-on: ubuntu-latest
@@ -31,8 +46,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Test diagnostics and public contracts
+      - name: Test diagnostics, hygiene, build, and public contracts
         run: npm test
-      - name: Build public assets
+      - name: Build public assets from exact revision
+        env:
+          FIX_COMMONS_SOURCE_REVISION: ${{ github.sha }}
         run: npm run build
-
+      - name: Verify built asset digests, headers, and zero-leak hygiene
+        run: npm run check:dist

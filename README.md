@@ -34,10 +34,27 @@ Node 22 or newer builds and serves the site. The test suite also requires Python
 There are no production package dependencies.
 
 ```sh
-npm test
-npm run build
+npm run verify
 npm start
 ```
+
+`npm run verify` runs the full local check sequence:
+
+- `npm run check:hygiene` — scans tracked source files for local user paths,
+  credentials, private infrastructure hostnames, unapproved emails, and
+  forbidden files, and audits GitHub Actions workflows for least-privilege
+  read-only permissions, SHA-pinned actions, and `persist-credentials: false`.
+- `npm test` — runs the deterministic diagnostic, CLI, catalog, agent
+  applicability, hygiene, and static-build test suites.
+- `npm run build` — generates deterministic static assets into `dist/`.
+- `npm run check:dist` — verifies every built file's SHA-256 digest and size
+  against `dist/release.json`, checks strict CSP security headers in
+  `dist/_headers`, validates `sitemap.xml` targets, and re-runs the zero-leak
+  scan on the built output.
+
+Automated hygiene checks catch common leak patterns without echoing matched
+sensitive text; they supplement, and never replace, human review before
+publishing.
 
 Open http://127.0.0.1:4173/. The development server serves only built public files.
 

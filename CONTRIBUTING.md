@@ -38,9 +38,11 @@ Use [SECURITY.md](SECURITY.md) for a sensitive vulnerability report.
 
 ## Development
 
-Run `npm test` and `npm run build` with Node 22 or newer. Add meaningful positive
-and negative diagnostic fixtures for behavior changes. Keep all matching local;
-do not add tracking, external scripts, dynamic evaluation, or a remote log API.
+Run `npm run verify` (which executes `npm run check:hygiene`, `npm test`,
+`npm run build`, and `npm run check:dist`) with Node 22 or newer. Add meaningful
+positive and negative diagnostic fixtures for behavior changes. Keep all
+matching local; do not add tracking, external scripts, dynamic evaluation, or a
+remote log API.
 
 Recipes use the schema demonstrated in `recipes.mjs`. Keep IDs stable. Update
 `updatedAt` when applicability, patches, or evidence changes. Cite public primary
